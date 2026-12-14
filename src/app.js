@@ -73,7 +73,22 @@ function say(text, rate){
 /* Audio that starts by itself waits a moment after the screen appears (LEAD), and there is a short pause between
    parts (GAP), so a child hears "さわって きいてね" … "いぬ", not one run-on sound. A tap later plays at once. */
 const LEAD = 450, GAP = 380; let shownAt = 0;
+/* Warm-up: ask for clips before they are needed, so a clip that is not on the device yet is already downloading (the
+   service worker saves it and serves these requests before its background download of every clip). Clip files
+   only; data: and blob: URLs are already in memory. */
+const warmed = new Set();
+function warmUrls(urls){
+  if(!/^https?:$/.test(location.protocol)) return;
+  for(const u of urls){ if(!u || warmed.has(u) || /^(data|blob):/.test(u)) continue; warmed.add(u); fetch(u).catch(() => warmed.delete(u)); }
+}
+/* every clip a lesson or kana screen can say: its words (both speeds), and the questions that start with them */
+function warmTexts(texts){
+  const ts = [...new Set(texts.filter(t => typeof t === 'string' && t))], keys = Object.keys(CLIPS), urls = [];
+  for(const k of keys){ const b = k.startsWith('slow:') ? k.slice(5) : k; if(ts.some(t => b === t || b.startsWith(t + 'は') || b.startsWith(t + '、'))) urls.push(CLIPS[k]); }
+  warmUrls(urls);
+}
 function playClips(parts, r){
+  warmUrls(parts);
   const tok = ++qTok; let i = 0;
   try{ player.pause(); }catch(e){}
   try{ if(hasTTS && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel(); }catch(e){}
@@ -472,6 +487,7 @@ function themes(kind){
 function lesson(id){
   const t = id === 'family' ? famTopic() : id === 'review' ? reviewTopic() : ALL.find(x => x.id === id);
   if(!t || t.words.length < (t.kind === 'phrase' || t.kind === 'review' ? 4 : 2)){ go(prevScreen === 'lesson' ? 'home' : prevScreen || 'home'); return; }
+  warmTexts(t.words.flatMap(w => Object.values(w)));
   const steps = t.kind === 'review' || t.kind === 'story' ? [] : [{type:'learn'}];
   if(t.kind === 'review') t.words.forEach((w, i) => { const k = topicOf(w.t).kind; steps.push({type:k === 'sound' ? 'spell' : k === 'phrase' || !(i % 2) ? 'listen' : 'read', w}); });
   else if(t.kind === 'story') t.words.forEach(w => steps.push({type:'story', w}));
@@ -733,6 +749,7 @@ function trace(k){
   if(RS && RS.chars[RS.j] !== k) RS = null;
   const LIST = KATA.includes(k) ? KATA : KANA; script = LIST === KATA ? 'kata' : 'hira';
   const idx = LIST.indexOf(k), D = STROKE_D[k] || [], n = D.length || STROKES[k] || 1, words = KANA_WORDS[k] || [];
+  warmTexts([k, ...words.map(w => w[0])]);
   const firstTime = !S.kana[k];
   h(`${RS ? `<div class="row-dots" aria-label="${RS.j+1} / ${RS.chars.length}">${RS.chars.map((c,i) => `<span class="kana${i < RS.j ? ' done' : i === RS.j ? ' now' : ''}">${c}</span>`).join('')}</div>` : ''}
     <div class="trace-top"><button class="icon-btn" id="tp" aria-label="まえ" ${idx===0||RS?'disabled':''}>◀</button><span class="prompt-text">なぞって かきましょう</span><button class="icon-btn" id="tn" aria-label="つぎ" ${idx===LIST.length-1||RS?'disabled':''}>▶</button></div>
@@ -1199,7 +1216,9 @@ go('home');
 /* offline: sw.js keeps a copy of the app (and its fonts) on the device after the first visit */
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol)){
   navigator.serviceWorker.addEventListener('message', e => { if(e.data && e.data.type === 'clips'){ OFFLINE = {...OFFLINE, ...e.data}; const el = $('#offRow'); if(el) el.textContent = offlineText(); } });
+  try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}   // ask the browser not to clear saved clips
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(reg => { OFFLINE.on = true;
+    warmTexts(SPOKEN_EXTRA);   // the coach's instructions and praise come up on every screen
     const urls = [...new Set(Object.values(CLIPS).filter(u => !u.startsWith('data:')))]; OFFLINE.total = urls.length;
     if(reg.active && urls.length) reg.active.postMessage({type:'save-clips', urls}); }).catch(() => {});
 }

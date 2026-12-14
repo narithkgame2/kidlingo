@@ -4,7 +4,7 @@
      device. After the page loads it sends the full list ("save-clips"); missing clips download in the background and
      clips no longer used are removed. Safari plays audio with byte-range requests, so saved clips get 206 replies.
    - Google Fonts are saved the first time they load. Only kidlingo- caches are touched. */
-const V = 'kidlingo-4d19dfd1de', CLIPS = 'kidlingo-clips', FONTS = 'kidlingo-fonts';
+const V = 'kidlingo-d02865d92b', CLIPS = 'kidlingo-clips', FONTS = 'kidlingo-fonts';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('kidlingo-') && ![V, CLIPS, FONTS].includes(k)).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -18,12 +18,15 @@ async function ranged(req, res){
     'Content-Type': res.headers.get('Content-Type') || 'audio/mp4', 'Content-Range': `bytes ${start}-${end}/${size}`,
     'Content-Length': String(end - start + 1), 'Accept-Ranges': 'bytes'}});
 }
+/* clips the app asks for now (to play, or warming up the next lesson) go before the background download of all clips */
+let asking = 0;
 async function clip(req){
   const cache = await caches.open(CLIPS), url = req.url.split('?')[0];
   let res = await cache.match(url);
-  if(!res){ res = await fetch(url); if(res.ok) await cache.put(url, res.clone()); }
+  if(!res){ asking++; try{ res = await fetch(url); if(res.ok) await cache.put(url, res.clone()); } finally{ asking--; } }
   return ranged(req, res);
 }
+const quiet = async () => { while(asking) await new Promise(r => setTimeout(r, 120)); };
 self.addEventListener('fetch', e => {
   const req = e.request, u = new URL(req.url);
   if(req.method !== 'GET') return;
@@ -50,10 +53,18 @@ self.addEventListener('message', e => {
     for(const r of await cache.keys()) if(!want.has(r.url)) await cache.delete(r);
     const have = new Set((await cache.keys()).map(r => r.url)); let done = have.size;
     post({type:'clips', done, total:urls.length});
-    const todo = urls.filter(u => !have.has(u));
-    for(let i = 0; i < todo.length; i += 6){
-      await Promise.all(todo.slice(i, i + 6).map(async u => { try{ const r = await fetch(u); if(r.ok){ await cache.put(u, r); done++; } }catch(err){} }));
-      post({type:'clips', done, total:urls.length});
+    let todo = urls.filter(u => !have.has(u));
+    for(let round = 0; round < 3 && todo.length; round++){        // a clip that fails is tried again (3 rounds)
+      const failed = [];
+      for(let i = 0; i < todo.length; i += 4){
+        await quiet();                                              // wait while the app is asking for clips
+        await Promise.all(todo.slice(i, i + 4).map(async u => {
+          try{ if(await cache.match(u)){ done++; return; } const r = await fetch(u); if(r.ok){ await cache.put(u, r); done++; } else failed.push(u); }
+          catch(err){ failed.push(u); } }));
+        post({type:'clips', done, total:urls.length});
+      }
+      todo = failed;
+      if(todo.length) await new Promise(r => setTimeout(r, 2000));
     }
   })().finally(() => { saving = null; });
   e.waitUntil && e.waitUntil(saving);
