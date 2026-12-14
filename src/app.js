@@ -1,7 +1,7 @@
 /* ---------- storage ---------- */
 const KEY = 'kidlingo.v1';
 let OFFLINE = {done:0, total:0, on:false};   // offline-copy progress (set by the service worker)
-const DEF_SET = {kana:true, rate:0.85, sfx:true, speed:1, family:true, hint:'en'};
+const DEF_SET = {kana:true, rate:0.85, sfx:true, speed:1, family:true, hint:'en', train:'local'};
 const fresh = () => ({hana:0, days:[], words:{}, kana:{}, themes:{}, stickers:{}, stars:{}, settings:{...DEF_SET}});
 function load(){ try{ const r = JSON.parse(localStorage.getItem(KEY)); if(r){ const st = Object.assign({...DEF_SET}, r.settings||{}); if(st.slow){ st.speed = 0; delete st.slow; } return Object.assign(fresh(), r, {settings:st}); } }catch(e){} return fresh(); }
 let S = load();
@@ -227,9 +227,106 @@ function addHana(n){ S.hana += n; if(S.sync){ S.hanaDev = S.hanaDev || {}; S.han
 function updateBar(){ document.getElementById('hanaN').textContent = S.hana; document.getElementById('streakN').textContent = streak(); }
 
 /* ---------- helpers ---------- */
+const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const $ = s => document.querySelector(s);
 const view = $('#view');
 const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+
+/* trains (home e-sugoroku journey) */
+/* Doctor Yellow has no emoji: a small drawing of the yellow shinkansen (nose on the left, like 🚄) */
+const DY_ART = `<svg class="dy" viewBox="0 0 64 40" aria-hidden="true"><path d="M4 30C6 18 16 12 30 12h28q3 0 3 3v15q0 2-2 2H6q-3 0-2-2z" fill="#FFD21F" stroke="#B8890A" stroke-width="1.5"/><rect x="8" y="24" width="53" height="3" fill="#2F6FD6"/><path d="M13 21c3-4 7-6 12-6v5z" fill="#1E2A45"/>${[30,38,46,54].map(x => `<rect x="${x}" y="16" width="5" height="4" rx="1" fill="#1E2A45"/>`).join('')}${[14,24,46,54].map(x => `<circle cx="${x}" cy="33" r="3" fill="#4A5568"/>`).join('')}</svg>`;
+const TRAINS = [
+  {id:'local', name:'ふつう でんしゃ', emo:'🚃', sound:'bell', desc:'local train'},
+  {id:'shinkansen', name:'しんかんせん', emo:'🚄', sound:'chime', desc:'bullet train'},
+  {id:'sl', name:'きかんしゃ SL', emo:'🚂', sound:'whistle', desc:'steam train'},
+  {id:'doctor', name:'ドクターイエロー', emo:'🚄', art:DY_ART, sound:'fast', desc:'Doctor Yellow, the yellow inspection shinkansen'},
+  {id:'monorail', name:'ゆいレール', emo:'🚝', sound:'bell', desc:'Okinawa monorail'}
+];
+const curTrain = () => TRAINS.find(t => t.id === S.settings.train) || TRAINS[0];
+const trainIcon = t => t.art || t.emo;
+function trainHorn(type){
+  if(!S.settings.sfx) return;
+  try{
+    ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+    if(ac.state === 'suspended') ac.resume();
+    const t0 = ac.currentTime;
+    if(type === 'whistle'){
+      [440, 554.37].forEach(f => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'triangle'; o.frequency.value = f;
+        g.gain.setValueAtTime(.001, t0); g.gain.linearRampToValueAtTime(.18, t0 + .08);
+        g.gain.exponentialRampToValueAtTime(.001, t0 + .7);
+        o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + .72);
+      });
+    } else if(type === 'chime'){
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine'; o.frequency.value = f; const s = t0 + i * .14;
+        g.gain.setValueAtTime(.001, s); g.gain.exponentialRampToValueAtTime(.16, s + .01);
+        g.gain.exponentialRampToValueAtTime(.001, s + .32);
+        o.connect(g).connect(ac.destination); o.start(s); o.stop(s + .34);
+      });
+    } else if(type === 'fast'){
+      [784, 988, 1175, 1568].forEach((f, i) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine'; o.frequency.value = f; const s = t0 + i * .09;
+        g.gain.setValueAtTime(.001, s); g.gain.exponentialRampToValueAtTime(.14, s + .01);
+        g.gain.exponentialRampToValueAtTime(.001, s + .22);
+        o.connect(g).connect(ac.destination); o.start(s); o.stop(s + .24);
+      });
+    } else {
+      [659.25, 523.25].forEach((f, i) => {
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = 'sine'; o.frequency.value = f; const s = t0 + i * .22;
+        g.gain.setValueAtTime(.001, s); g.gain.exponentialRampToValueAtTime(.16, s + .01);
+        g.gain.exponentialRampToValueAtTime(.001, s + .45);
+        o.connect(g).connect(ac.destination); o.start(s); o.stop(s + .48);
+      });
+    }
+  }catch(e){}
+}
+function openTrainPicker(){
+  const o = modal(`<h2>どのでんしゃに のる？</h2>
+    <div class="train-grid">${TRAINS.map(t => `
+      <button class="train-opt ${t.id === curTrain().id ? 'on' : ''}" data-tid="${t.id}" aria-label="${t.name}">
+        <span class="emo">${trainIcon(t)}</span><span class="tname kana">${t.name}</span>
+      </button>`).join('')}</div>
+    <div class="row" style="margin-top:16px"><button class="btn" id="tpClose">とじる</button></div>`);
+  o.querySelector('#tpClose').onclick = () => o.remove();
+  o.querySelectorAll('.train-opt').forEach(b => b.onclick = () => {
+    const tid = b.dataset.tid, tr = TRAINS.find(x => x.id === tid);
+    if(tr){
+      S.settings.train = tr.id; save(); trainHorn(tr.sound);
+      const tEl = $('#train'); if(tEl){ tEl.innerHTML = trainIcon(tr); tEl.setAttribute('aria-label', tr.name); }
+      const ttEl = $('#toTrain .emo'); if(ttEl) ttEl.innerHTML = trainIcon(tr);
+    }
+    o.remove();
+  });
+}
+
+/* station stamps (えきスタンプ) */
+const EKI_STAMPS = [
+  {id:'st_hokkaido', name:'ほっかいどう', kanji:'北海道 駅', icon:'🐻', deco:'雪と 熊', col:'#2F6FD6', gi:0},
+  {id:'st_tokyo',    name:'とうきょう',   kanji:'東京 駅',   icon:'🗼', deco:'東京タワー', col:'#E0452B', gi:1},
+  {id:'st_fujisan',  name:'ふじさん',     kanji:'富士山 駅', icon:'🗻', deco:'日本一の山', col:'#2E9E64', gi:2},
+  {id:'st_kyoto',    name:'きょうと',     kanji:'京都 駅',   icon:'⛩️', deco:'古都と 鳥居', col:'#E0452B', gi:3},
+  {id:'st_osaka',    name:'おおさか',     kanji:'大阪 駅',   icon:'🏯', deco:'大阪城', col:'#F2B233', gi:4},
+  {id:'st_hiroshima',name:'ひろしま',     kanji:'広島 駅',   icon:'🍁', deco:'安芸の宮島', col:'#E0452B', gi:5},
+  {id:'st_fukuoka',  name:'ふくおか',     kanji:'福岡 駅',   icon:'🍜', deco:'博多の 屋台', col:'#8A57C9', gi:6},
+  {id:'st_okinawa',  name:'おきなわ',     kanji:'おきなわ 駅', icon:'🏝️', deco:'南の 海', col:'#2FA39A', gi:7},
+  {id:'st_shikoku',  name:'しこく',       kanji:'四国 駅',   icon:'🍊', deco:'みかんと 渦潮', col:'#F29433', gi:8},
+  {id:'st_sendai',   name:'せんだい',     kanji:'仙台 駅',   icon:'🎋', deco:'七夕まつり', col:'#2E9E64', gi:9}
+];
+function ekiStampSVG(s, done, size=92){
+  const col = done ? s.col : '#BAC8D8';
+  return `<svg class="stamp-svg" width="${size}" height="${size}" viewBox="0 0 100 100" aria-hidden="true">
+    <circle cx="50" cy="50" r="46" fill="${done ? '#FFF9F5' : '#F4F7FB'}" stroke="${col}" stroke-width="${done ? 3 : 2}" ${done ? '' : 'stroke-dasharray="4 3"'}/>
+    <circle cx="50" cy="50" r="41" fill="none" stroke="${col}" stroke-width="${done ? 1.2 : 0.8}"/>
+    <text x="50" y="24" text-anchor="middle" font-size="10" font-weight="900" fill="${col}" font-family="var(--kana)">${s.kanji}</text>
+    <text x="50" y="58" text-anchor="middle" font-size="28" fill="${col}">${s.icon}</text>
+    <text x="50" y="78" text-anchor="middle" font-size="7.5" font-weight="700" fill="${col}">${s.deco}</text>
+  </svg>`;
+}
 function h(html, cls=''){ view.innerHTML = `<div class="page ${cls}">${html}</div>`; view.scrollTop = 0; shownAt = performance.now(); }
 function bindGo(){ view.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { sfx.tap(); go(b.dataset.go, b.dataset.arg); }); }
 function pickTargets(words, n){
@@ -256,6 +353,9 @@ let current = 'home', prevScreen = 'home';
 const listFor = t => t && t.kind === 'phrase' ? 'phrases' : 'themes';
 const up = () => current === 'trace' ? (RS ? 'home' : 'kana') : current === 'lesson' ? (L && L.from === 'home' ? 'home' : listFor(L && L.t)) : 'home';
 function go(name, arg){
+  qTok++;
+  try{ player.pause(); }catch(e){}
+  if(hasTTS && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
   if(name !== 'trace') RS = null;
   stopRecorder();
   prevScreen = current; current = name;
@@ -317,9 +417,9 @@ function home(){
       <div class="jstart"><span class="emo">🚉</span><span>しゅっぱつ</span></div>
       ${stops}
       <div class="jgoal" style="top:${H - 64}px"><span class="emo">🎌</span><span>ゴール</span></div>
-      <span class="train" id="train" style="left:${tx}%;top:${ty}px" aria-hidden="true">🚃</span>
+      <span class="train" id="train" style="left:${tx}%;top:${ty}px" aria-label="${curTrain().name}" role="button" tabindex="0">${trainIcon(curTrain())}</span>
     </div>
-    <div class="gobar">${reviewDue() ? `<button class="review-btn" id="review" aria-label="ふくしゅう"><span class="emo">🔁</span><span class="kana">ふくしゅう</span></button>` : ''}<button class="totrain" id="toTrain" aria-label="でんしゃに もどる" hidden><span class="emo">🚃</span></button><button class="btn primary go-next" id="goNext">${nxt ? `${stopIcon(nxt)}<span>つぎ</span>` : `<span class="emo">🎉</span><span>ゴール！</span>`}</button></div>`);
+    <div class="gobar">${reviewDue() ? `<button class="review-btn" id="review" aria-label="ふくしゅう"><span class="emo">🔁</span><span class="kana">ふくしゅう</span></button>` : ''}<button class="totrain" id="toTrain" aria-label="でんしゃに もどる" hidden><span class="emo">${trainIcon(curTrain())}</span></button><button class="btn primary go-next" id="goNext">${nxt ? `${stopIcon(nxt)}<span>つぎ</span>` : `<span class="emo">🎉</span><span>ゴール！</span>`}</button></div>`);
   bindGo();
   view.querySelectorAll('.stop').forEach(b => b.onclick = () => {
     if(b.classList.contains('lock')){ sfx.no(); shake(b); return; }
@@ -330,13 +430,16 @@ function home(){
     const d = el.getBoundingClientRect().top - view.getBoundingClientRect().top - view.clientHeight * .42;
     view.scrollTo({top: view.scrollTop + d, behavior: smooth && !reduce ? 'smooth' : 'auto'}); };
   centre(ARRIVE ? ARRIVE.from : here);
-  /* 🚃 back to the train: shown only while the train's stop is scrolled out of sight */
+  /* back to the train: shown only while the train's stop is scrolled out of sight */
   const tt = $('#toTrain'), mine = view.querySelector(`[data-stop="${STOPS[here].id}"]`);
   tt.onclick = () => { sfx.tap(); centre(here, true); };
   const seen = () => { if(!mine || !mine.isConnected){ view.removeEventListener('scroll', seen); return; }
     const r = mine.getBoundingClientRect(), v = view.getBoundingClientRect();
     tt.hidden = r.bottom > v.top + 70 && r.top < v.bottom - 110; };
   view.addEventListener('scroll', seen, {passive:true});
+  const trTap = $('#train');
+  if(trTap){ trTap.onclick = () => { trainHorn(curTrain().sound); bump(trTap); openTrainPicker(); };
+    trTap.onkeydown = e => { if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); trTap.onclick(); } }; }
   if(!ARRIVE) return;
   const from = ARRIVE.from; ARRIVE = null;
   const tr = $('#train'), now = view.querySelector('.stop.now');
@@ -545,7 +648,6 @@ function stTalk(){
       say(j === 0 ? ['まねして いって みましょう', w.k] : w.k);
       $('#hear').onclick = () => say(w.k);
       if(canRecord()) bindRecorder($('#mic'), $('#me'), recFor(w, $('#mic')));
-      $('#skip').onclick = () => { j++; drawP(); };
       $('#said').onclick = () => { stopRecorder(); sfx.ok(); rec(w.k, true); tally(true); addHana(1); j++; setTimeout(drawP, 450); };
       $('#skip').onclick = () => { stopRecorder(); j++; drawP(); };
     };
@@ -625,7 +727,6 @@ function resample(pts, n = NPTS){
   return out; }
 const meanDist = (a, b) => a.reduce((s, p, i) => s + Math.hypot(p[0]-b[i][0], p[1]-b[i][1]), 0) / a.length;
 const kwHTML = (w, k) => esc(w).split(k).join(`<b>${k}</b>`);
-const esc = t => String(t).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 function trace(k){
   markDay();
@@ -680,10 +781,20 @@ function trace(k){
   const replayOne = async i => { flash.innerHTML = ''; await drawStroke(flash, i, 'sflash', 600); setTimeout(() => { if(flash.isConnected) flash.innerHTML = ''; }, 700); };
 
   // drawing on the overlay canvas
-  const cv = $('#masu'), wrap = $('#mw'), size = Math.floor(wrap.getBoundingClientRect().width), dpr = devicePixelRatio || 1;
-  cv.width = size*dpr; cv.height = size*dpr; cv.style.width = cv.style.height = size + 'px';
-  const ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
-  const unit = size / (KV + 2*PAD);                                   // pixels per KanjiVG unit
+  const cv = $('#masu'), wrap = $('#mw');
+  let size = 0, dpr = 1, unit = 1, ctx = cv.getContext('2d');
+  let ro = null;
+  const resizeCanvas = () => {
+    if(!wrap || !wrap.isConnected){ if(ro) ro.disconnect(); else window.removeEventListener('resize', resizeCanvas); return; }
+    size = Math.floor(wrap.getBoundingClientRect().width);
+    dpr = devicePixelRatio || 1;
+    cv.width = size*dpr; cv.height = size*dpr; cv.style.width = cv.style.height = size + 'px';
+    ctx = cv.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+    unit = size / (KV + 2*PAD);
+  };
+  resizeCanvas();
+  if(window.ResizeObserver){ ro = new ResizeObserver(resizeCanvas); ro.observe(wrap); }
+  else { window.addEventListener('resize', resizeCanvas); }
   const toK = e => { const r = cv.getBoundingClientRect(); return [((e.clientX-r.left)/r.width*(KV+2*PAD) - PAD) / KV, ((e.clientY-r.top)/r.height*(KV+2*PAD) - PAD) / KV]; };
   let line = null;
   const paintLine = () => { ctx.clearRect(0,0,size,size); if(!line || line.length < 1) return;
@@ -726,11 +837,40 @@ function trace(k){
   else { say(!RS || RS.j === 0 ? ['なぞって かきましょう', k] : k); showHint(); }
 }
 
-function stickers(){
-  const n = STICKERS.filter(s => S.stickers[s.id]).length;
-  h(`<h1 class="screen-title">シール</h1><p class="sub">${n} / ${STICKERS.length}</p>
-    <div class="sgrid">${STICKERS.map(s => `<div class="sticker ${S.stickers[s.id]?'':'locked'}"><span class="emo" aria-hidden="true">${s.e}</span><small>${s.label}</small></div>`).join('')}</div>`);
-  say('シール');
+let stickerTab = 'stickers';
+function stickers(tab){
+  if(tab) stickerTab = tab;
+  const isStamps = stickerTab === 'stamps';
+  const nStickers = STICKERS.filter(s => S.stickers[s.id]).length;
+  const nStamps = EKI_STAMPS.filter(st => JOURNEY[st.gi] && JOURNEY[st.gi].stops.every(stopDone)).length;
+  h(`<h1 class="screen-title">${isStamps ? 'えきスタンプ' : 'シール'}</h1>
+    <div class="seg" role="tablist">
+      <button role="tab" class="seg-btn ${!isStamps?'on':''}" data-tab="stickers" aria-selected="${!isStamps}">シール (${nStickers}/${STICKERS.length})</button>
+      <button role="tab" class="seg-btn ${isStamps?'on':''}" data-tab="stamps" aria-selected="${isStamps}">えきスタンプ (${nStamps}/${EKI_STAMPS.length})</button>
+    </div>
+    ${isStamps ? `
+      <div class="stamp-grid">${EKI_STAMPS.map(st => {
+        const done = JOURNEY[st.gi] && JOURNEY[st.gi].stops.every(stopDone);
+        return `<button class="stamp-card ${done?'':'locked'}" data-st="${st.id}" aria-label="${st.kanji}">
+          ${ekiStampSVG(st, done)}
+          <span class="slabel kana">${st.kanji}</span>
+          <span class="sdeco">${done ? st.deco : 'まだ'}</span>
+        </button>`;
+      }).join('')}</div>
+    ` : `
+      <div class="sgrid">${STICKERS.map(s => `<div class="sticker ${S.stickers[s.id]?'':'locked'}"><span class="emo" aria-hidden="true">${s.e}</span><small>${s.label}</small></div>`).join('')}</div>
+    `}`);
+  view.querySelectorAll('.seg-btn').forEach(b => b.onclick = () => { sfx.tap(); stickers(b.dataset.tab); });
+  if(isStamps){
+    view.querySelectorAll('.stamp-card').forEach(b => b.onclick = () => {
+      const st = EKI_STAMPS.find(x => x.id === b.dataset.st);
+      if(!st) return;
+      const done = JOURNEY[st.gi] && JOURNEY[st.gi].stops.every(stopDone);
+      if(done){ sfx.tap(); bump(b); toast(`<span class="emo">${st.icon}</span><span>${st.kanji}: ${st.deco}</span>`); say(st.name + 'に つきました！'); }
+      else { sfx.no(); shake(b); toast(`<span>${st.name}の えきスタンプ（まだ いっていません）</span>`); }
+    });
+  }
+  say(isStamps ? 'えきスタンプ' : 'シール');
 }
 
 /* ---------- our family's voice ----------
@@ -810,7 +950,7 @@ function floatHana(el){ if(!el || !el.isConnected) return; const r = el.getBound
 const micBtns = () => canRecord() ? `<button class="btn round mic" id="mic" aria-label="ろくおん">${MIC}</button><button class="btn round me" id="me" aria-label="じぶんの こえ" hidden>${EAR}</button>` : '';
 
 /* ---------- grown-ups ---------- */
-const famRow = (k, p, en, own) => `<div class="frow" data-k="${k}" data-own="${own ? 1 : ''}"><span class="emo">${p || '💬'}</span><span class="ftext"><span class="kana">${k}</span><small>${en || ''}</small></span>
+const famRow = (k, p, en, own) => `<div class="frow" data-k="${esc(k)}" data-own="${own ? 1 : ''}"><span class="emo">${esc(p || '💬')}</span><span class="ftext"><span class="kana">${esc(k)}</span><small>${esc(en || '')}</small></span>
   <span class="fctl">${FAM[k] ? '<span class="fok">✓ your voice</span><button class="small-btn" data-fa="play" aria-label="Play your recording">▶</button>' : ''}<button class="small-btn" data-fa="rec">${FAM[k] ? '🎤 Again' : '🎤 Record'}</button>${FAM[k] ? '<button class="small-btn danger" data-fa="del" aria-label="Delete the recording">✕</button>' : ''}${own ? '<button class="small-btn quiet" data-fa="remove">Remove</button>' : ''}</span></div>`;
 let FREC = null;
 function bindFamily(){
@@ -830,8 +970,8 @@ function bindRow(row){
   row.querySelectorAll('[data-fa]').forEach(b => b.onclick = async () => {
     const a = b.dataset.fa;
     if(a === 'play'){ const u = FAM[k]; if(u){ try{ player.pause(); }catch(e){} player.src = u; player.play().catch(() => {}); } return; }
-    if(a === 'del'){ await VDB.del(k); if(FAM[k]) URL.revokeObjectURL(FAM[k]); delete FAM[k]; return again(); }
-    if(a === 'remove'){ S.family = (S.family || []).filter(f => f.k !== k); save(); await VDB.del(k); delete FAM[k]; row.remove(); return; }
+    if(a === 'del'){ await VDB.del(k); if(FAM[k]) URL.revokeObjectURL(FAM[k]); delete FAM[k]; prepBackupVoices(); return again(); }
+    if(a === 'remove'){ S.family = (S.family || []).filter(f => f.k !== k); save(); await VDB.del(k); delete FAM[k]; prepBackupVoices(); row.remove(); return; }
     if(a === 'rec'){
       if(FREC){ FREC.stop(); return; }
       if(!canRecord()){ toast('<span>Recording needs the https link</span>'); return; }
@@ -843,7 +983,7 @@ function bindRow(row){
         const wav = chunks.length ? await tidyTake(new Blob(chunks, {type:mr.mimeType || 'audio/mp4'})).catch(() => null) : null;
         if(!wav){ toast('<span>No voice heard. Try again, a little closer.</span>'); return again(); }
         await VDB.set(k, wav); if(FAM[k]) URL.revokeObjectURL(FAM[k]); FAM[k] = URL.createObjectURL(wav);
-        again(); try{ player.pause(); }catch(e){} player.src = FAM[k]; player.play().catch(() => {}); };
+        prepBackupVoices(); again(); try{ player.pause(); }catch(e){} player.src = FAM[k]; player.play().catch(() => {}); };
       mr.start();
     }
   });
@@ -919,6 +1059,7 @@ function parent(){
 
     <h2>Settings</h2>
     <div class="set"><label for="setHint">Meaning hints for your child (behind ? on learning cards)</label><select id="setHint"><option value="en">English</option><option value="km">ខ្មែរ Khmer (draft, please check)</option></select></div>
+    <div class="set"><label for="setTrain">Train on the journey</label><select id="setTrain">${TRAINS.map(t => `<option value="${t.id}">${t.emo} ${t.name} (${t.desc})</option>`).join('')}</select></div>
     <div class="set"><label for="setKana">Show hiragana under pictures</label><input type="checkbox" id="setKana" ${S.settings.kana?'checked':''}></div>
     <div class="set"><span>Voice speed (slow is a real slow recording, for learning pronunciation; your child has the same bar in every lesson)</span>${speedBar()}</div>
     <div class="set"><label for="setSfx">Sound effects</label><input type="checkbox" id="setSfx" ${S.settings.sfx?'checked':''}></div>
@@ -933,6 +1074,7 @@ function parent(){
   view.querySelectorAll('[data-say]').forEach(b => b.onclick = () => say(b.dataset.say));
   $('#setKana').onchange = e => { S.settings.kana = e.target.checked; save(); };
   const sh = $('#setHint'); sh.value = S.settings.hint || 'en'; sh.onchange = () => { S.settings.hint = sh.value; save(); };
+  const str = $('#setTrain'); if(str){ str.value = S.settings.train || 'local'; str.onchange = () => { S.settings.train = str.value; save(); trainHorn(curTrain().sound); }; }
   $('#setFam').onchange = e => { S.settings.family = e.target.checked; save(); };
   bindFamily(); prepBackupVoices(); bindSync();
   $('#setSfx').onchange = e => { S.settings.sfx = e.target.checked; save(); sfx.ok(); };
@@ -946,7 +1088,20 @@ function parent(){
     const when = new Date(d.at).toLocaleDateString(undefined, {day:'numeric', month:'short', year:'numeric'});
     const o = modal(`<h2>Load progress?</h2><p>This replaces the progress on this device with the file from ${when}.</p><div class="row"><button class="btn" id="bkNo">Cancel</button><button class="btn primary" id="bkYes">Load</button></div>`);
     o.querySelector('#bkNo').onclick = () => o.remove();
-    o.querySelector('#bkYes').onclick = async () => { o.remove(); S = Object.assign(fresh(), d.state, {settings:Object.assign({...DEF_SET}, d.state.settings||{})}); save();
+    o.querySelector('#bkYes').onclick = async () => { o.remove();
+      const st = d.state || {};
+      S = {
+        ...fresh(),
+        ...st,
+        days: Array.isArray(st.days) ? st.days : [],
+        words: typeof st.words === 'object' && st.words !== null ? st.words : {},
+        kana: typeof st.kana === 'object' && st.kana !== null ? st.kana : {},
+        themes: typeof st.themes === 'object' && st.themes !== null ? st.themes : {},
+        stickers: typeof st.stickers === 'object' && st.stickers !== null ? st.stickers : {},
+        stars: typeof st.stars === 'object' && st.stars !== null ? st.stars : {},
+        settings: Object.assign({...DEF_SET}, st.settings || {})
+      };
+      save();
       for(const [k, u] of Object.entries(d.voices || {})){ try{ await VDB.set(k, await (await fetch(u)).blob()); }catch(e){} }
       await loadFamily(); go('parent'); toast('<span>Progress loaded</span>'); }; };
   $('#soundInfo') && ($('#soundInfo').onclick = soundHelp);
