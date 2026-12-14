@@ -11,8 +11,14 @@ await p.goto(page_url);
 const back = () => p.click('#homeBtn');
 // words lesson + audio
 await p.click('[data-go=themes]'); await p.click('[data-arg=animals]');
-await p.click('#lc'); await p.waitForTimeout(250);
-const audio = await p.evaluate(() => ({ clips: Object.keys(CLIPS).length, playing: !player.paused, err: lastErr }));
+await p.click('#lc');
+// the app waits LEAD (450 ms) after a screen appears before it speaks, so wait for playback to start (up to 3 s)
+const audio = await p.evaluate(() => new Promise(done => {
+  const report = () => done({ clips: Object.keys(CLIPS).length, playing: !player.paused, err: lastErr });
+  if (!player.paused) return report();
+  player.addEventListener('playing', report, { once: true });
+  setTimeout(report, 3000);
+}));
 if (!audio.clips || !audio.playing) errors.push('audio did not play: ' + JSON.stringify(audio));
 await p.click('#qm'); await p.click('#nx'); await back();
 // phrases
