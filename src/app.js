@@ -201,6 +201,11 @@ function pic(w, size){ const p = w.p;
   return `<span class="dots ${size}" style="--cols:${Math.min(p.n,5)}" aria-hidden="true">${'<i></i>'.repeat(p.n)}</span>`; }
 
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/* start a picture's movements (a bow, a wave: art.js ANIM) once, a moment after it appears or when it is tapped */
+function playArt(el){
+  if(reduce || !el) return;
+  el.querySelectorAll('.kanim').forEach(a => { try{ a.beginElement(); }catch(e){} });   // at once: no bowed-then-upright jump
+}
 const bump = el => !reduce && el.animate([{transform:'scale(1)'},{transform:'scale(1.05)'},{transform:'scale(1)'}],{duration:240});
 const shake = el => !reduce && el.animate([{transform:'translateX(0)'},{transform:'translateX(-10px)'},{transform:'translateX(10px)'},{transform:'translateX(-6px)'},{transform:'translateX(0)'}],{duration:340});
 function confetti(){
@@ -319,6 +324,65 @@ function openTrainPicker(){
   });
 }
 
+/* ---------- region backgrounds (2026-12-14) ----------
+   Lessons and kana writing take the colour of the journey region they belong to (or the train's region), with soft
+   hills, and on wide screens a landmark at the left edge and a motif at the right, in the empty margins only.
+   Nothing moves and nothing sits behind the lesson. Drawn here (no images), viewBox 300×600 for each side. */
+const LN2 = '#3B2F2C';
+const flw = (x, y, r, c = '#F7A9BC', m = '#F2B233') => Array.from({length:5}, (_, i) => { const a = (i * 72 - 90) * Math.PI / 180;
+  return `<circle cx="${(x + r * Math.cos(a)).toFixed(1)}" cy="${(y + r * Math.sin(a)).toFixed(1)}" r="${(r * .78).toFixed(1)}" fill="${c}"/>`; }).join('') + `<circle cx="${x}" cy="${y}" r="${(r * .42).toFixed(1)}" fill="${m}"/>`;
+const flake = (x, y, r) => `<g stroke="#8DB8E6" stroke-width="${r / 6}" stroke-linecap="round">${[0, 60, 120].map(a => `<path transform="rotate(${a} ${x} ${y})" d="M${x} ${y - r} V${y + r} M${x - r * .35} ${y - r * .7} L${x} ${y - r * .4} L${x + r * .35} ${y - r * .7} M${x - r * .35} ${y + r * .7} L${x} ${y + r * .4} L${x + r * .35} ${y + r * .7}"/>`).join('')}</g>`;
+const maple = (x, y, s, c = '#E8604C') => `<g transform="translate(${x} ${y}) scale(${s})"><path d="M0 -22 L6 -9 L18 -14 L12 0 L23 5 L9 8 L11 22 L0 13 L-11 22 L-9 8 L-23 5 L-12 0 L-18 -14 L-6 -9Z" fill="${c}"/><path d="M0 13 V30" stroke="${c}" stroke-width="3"/></g>`;
+const cloudE = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})" fill="#fff"><circle cx="0" cy="0" r="22"/><circle cx="26" cy="-12" r="28"/><circle cx="54" cy="0" r="20"/><rect x="0" y="0" width="54" height="20"/></g>`;
+const lantern = (x, y, c = '#E0452B') => `<g transform="translate(${x} ${y})"><path d="M0 -40 V-26" stroke="${LN2}" stroke-width="3"/><ellipse cx="0" cy="22" rx="34" ry="44" fill="${c}"/><rect x="-22" y="-26" width="44" height="9" rx="3" fill="${LN2}"/><rect x="-22" y="62" width="44" height="9" rx="3" fill="${LN2}"/><path d="M-30 6 H30 M-33 24 H33 M-30 42 H30" stroke="rgba(0,0,0,.18)" stroke-width="3"/></g>`;
+const toriiE = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="18" y="60" width="16" height="250" fill="#E0452B"/><rect x="146" y="60" width="16" height="250" fill="#E0452B"/><path d="M-14 22 Q90 4 194 22 L190 44 Q90 30 -10 44Z" fill="#E0452B"/><rect x="-4" y="44" width="188" height="10" fill="${LN2}"/><rect x="6" y="82" width="168" height="13" fill="#E0452B"/><rect x="82" y="54" width="16" height="30" fill="#E0452B"/></g>`;
+const EDGE = [
+  /* ほっかいどう: snowy firs, snowflakes */
+  {l:[[40, 330], [120, 250], [190, 350]].map(([x, y], i) => `<g transform="translate(${x} ${y})"><rect x="-8" y="150" width="16" height="60" fill="#8A6A4A"/><path d="M0 0 L60 90 H30 L75 160 H-75 L-30 90 H-60Z" fill="#3E8F6A"/><path d="M0 0 L24 36 L8 30 L0 40 L-8 30 L-24 36Z" fill="#fff"/></g>`).join(''),
+   r:flake(90, 140, 26) + flake(210, 240, 18) + flake(120, 360, 14) + flake(230, 430, 22)},
+  /* とうきょう: Tokyo Tower, cherry blossoms */
+  {l:`<g transform="translate(150 120)"><path d="M0 0 L-70 420 H-46 L0 60 L46 420 H70Z" fill="#E8553F"/><path d="M-40 230 H40 M-56 320 H56 M-25 140 H25" stroke="#fff" stroke-width="10"/><rect x="-46" y="214" width="92" height="22" fill="#E8553F"/><rect x="-30" y="120" width="60" height="18" fill="#E8553F"/><path d="M0 -40 V0" stroke="#E8553F" stroke-width="6"/></g>`,
+   r:flw(90, 150, 24) + flw(210, 260, 16) + flw(120, 380, 12) + flw(230, 450, 18)},
+  /* ふじさん: Mount Fuji, clouds */
+  {l:`<path d="M-40 560 L120 250 Q150 230 180 250 L340 560Z" fill="#6F8FC4"/><path d="M120 250 Q150 230 180 250 L214 316 L190 300 L172 324 L150 300 L128 324 L110 300 L86 316Z" fill="#fff"/>`,
+   r:cloudE(60, 160, 1.2) + cloudE(150, 300, .9) + cloudE(70, 420, .7)},
+  /* きょうと: torii, lantern and blossoms */
+  {l:toriiE(60, 230) + flw(70, 150, 18) + flw(200, 110, 12),
+   r:lantern(150, 300, '#F2B233') + flw(80, 140, 20) + flw(220, 200, 13)},
+  /* おおさか: castle, Ferris wheel */
+  {l:`<g transform="translate(150 230)"><rect x="-90" y="250" width="180" height="80" fill="#B8A58A"/><rect x="-60" y="170" width="120" height="80" fill="#fff"/><path d="M-86 176 L0 130 L86 176Z" fill="#3D6E8F"/><rect x="-42" y="96" width="84" height="64" fill="#fff"/><path d="M-62 102 L0 64 L62 102Z" fill="#3D6E8F"/><rect x="-24" y="34" width="48" height="44" fill="#fff"/><path d="M-40 40 L0 6 L40 40Z" fill="#3D6E8F"/><path d="M-16 0 L-8 8 M16 0 L8 8" stroke="#F2B233" stroke-width="5"/></g>`,
+   r:`<g transform="translate(150 290)"><circle r="100" fill="none" stroke="#E0452B" stroke-width="8"/>${Array.from({length:8}, (_, i) => `<path transform="rotate(${i * 45})" d="M0 0 V-100" stroke="#E0452B" stroke-width="4"/><circle transform="rotate(${i * 45})" cx="0" cy="-100" r="14" fill="${['#F2B233', '#3B82D6', '#2E9E64', '#8A57C9'][i % 4]}"/>`).join('')}<path d="M0 0 L-60 190 M0 0 L60 190" stroke="${LN2}" stroke-width="8"/></g>`},
+  /* ひろしま: the torii in the sea, maple leaves */
+  {l:toriiE(60, 210) + `<path d="M0 500 Q40 488 80 500 T160 500 T240 500 T320 500 V600 H0Z" fill="#7FB8E0"/><path d="M20 530 q20 -10 40 0 M140 540 q20 -10 40 0" stroke="#fff" stroke-width="4" fill="none"/>`,
+   r:maple(90, 150, 1.5) + maple(210, 260, 1.1, '#F29433') + maple(110, 380, .9) + maple(230, 450, 1.3, '#F2B233')},
+  /* ふくおか: food stall with lanterns, plum blossoms */
+  {l:`<g transform="translate(150 330)"><rect x="-100" y="40" width="200" height="140" fill="#B07A4E"/><rect x="-110" y="20" width="220" height="30" fill="#8A57C9"/><path d="M-110 50 h220" stroke="#fff" stroke-width="6" stroke-dasharray="20 16"/><rect x="-90" y="-80" width="10" height="100" fill="#8A6A4A"/><rect x="80" y="-80" width="10" height="100" fill="#8A6A4A"/></g>` + lantern(90, 300) + lantern(210, 300),
+   r:flw(90, 150, 22, '#FFFFFF', '#E0452B') + flw(210, 250, 15, '#F7C1CF', '#E0452B') + flw(120, 370, 12, '#FFFFFF', '#E0452B') + flw(230, 440, 18, '#F7C1CF', '#E0452B')},
+  /* おきなわ: palm tree and sea, hibiscus */
+  {l:`<path d="M150 520 Q130 380 160 230" stroke="#9A6B43" stroke-width="18" fill="none" stroke-linecap="round"/>${[-70, -25, 20, 65, 110].map(a => `<path transform="rotate(${a} 160 230)" d="M160 230 Q200 190 250 220 Q205 205 160 230Z" fill="#2E9E64"/>`).join('')}<path d="M0 510 Q40 498 80 510 T160 510 T240 510 T320 510 V600 H0Z" fill="#4FC1C6"/>`,
+   r:flw(110, 170, 28, '#E8457A', '#F2B233') + flw(220, 300, 18, '#F29433', '#F2B233') + `<circle cx="150" cy="440" r="40" fill="#F2B233"/>`},
+  /* しこく: mikan tree, whirlpools */
+  {l:`<rect x="138" y="330" width="24" height="200" fill="#8A6A4A"/><circle cx="150" cy="280" r="110" fill="#3E8F6A"/>${[[100, 240], [180, 220], [140, 310], [210, 300], [80, 320], [160, 360]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="17" fill="#F29433"/><circle cx="${x + 4}" cy="${y - 13}" r="3" fill="#2E9E64"/>`).join('')}`,
+   r:[[110, 170, 40], [210, 320, 30], [120, 440, 24]].map(([x, y, r]) => `<path d="M${x} ${y} m-${r} 0 a${r} ${r} 0 1 1 ${r * 2} 0 a${r * .75} ${r * .75} 0 1 1 -${r * 1.5} 0 a${r * .5} ${r * .5} 0 1 1 ${r} 0" fill="none" stroke="#3B82D6" stroke-width="7" stroke-linecap="round"/>`).join('')},
+  /* せんだい: Tanabata bamboo and streamers, stars */
+  {l:`<path d="M150 560 V80" stroke="#2E9E64" stroke-width="16"/>${[160, 250, 340].map(y => `<path d="M150 ${y} L230 ${y - 50} M150 ${y + 30} L70 ${y - 20}" stroke="#2E9E64" stroke-width="7"/>`).join('')}${[[220, 130, '#E8457A'], [70, 210, '#3B82D6'], [230, 300, '#F2B233'], [80, 330, '#8A57C9']].map(([x, y, c]) => `<rect x="${x - 9}" y="${y}" width="18" height="60" rx="3" fill="${c}"/>`).join('')}`,
+   r:[[90, 150, 22], [210, 250, 16], [120, 360, 12], [230, 440, 20]].map(([x, y, r]) => `<path d="M${x} ${y - r} L${x + r * .3} ${y - r * .3} L${x + r} ${y - r * .2} L${x + r * .45} ${y + r * .25} L${x + r * .6} ${y + r} L${x} ${y + r * .6} L${x - r * .6} ${y + r} L${x - r * .45} ${y + r * .25} L${x - r} ${y - r * .2} L${x - r * .3} ${y - r * .3}Z" fill="#F2B233"/>`).join('')}
+];
+const HILLS = `<svg class="hills" viewBox="0 0 1600 200" preserveAspectRatio="none" aria-hidden="true"><path class="h1" d="M0 70 Q260 -10 520 50 T1060 40 T1600 20 V200 H0Z"/><path class="h2" d="M0 130 Q300 70 640 120 T1300 110 T1600 90 V200 H0Z"/></svg>`;
+function regionFor(name, arg){
+  if(name === 'lesson'){ const s = STOPS.find(x => x.id === arg); if(s) return s.gi; }
+  if(name === 'trace'){ const s = STOPS.find(x => /^[hk]\d$/.test(x.id) && rowChars(x.id).includes(arg)); if(s) return s.gi; }
+  const nx = nextStop(); return STOPS[nx < 0 ? STOPS.length - 1 : nx].gi;
+}
+let edgeGi = null;
+function setRegion(gi){
+  const b = document.body, e = $('#edge');
+  if(gi == null){ b.classList.remove('region'); edgeGi = null; return; }
+  b.classList.add('region'); b.style.setProperty('--rbg', JOURNEY[gi].bg);
+  if(edgeGi !== gi && e){ edgeGi = gi; const d = EDGE[gi];
+    e.innerHTML = HILLS + `<svg class="edge-l" viewBox="0 0 300 600" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${d.l}</svg><svg class="edge-r" viewBox="0 0 300 600" preserveAspectRatio="xMidYMax meet" aria-hidden="true">${d.r}</svg>`; }
+}
+
 /* station stamps (えきスタンプ) */
 const EKI_STAMPS = [
   {id:'st_hokkaido', name:'ほっかいどう', kanji:'北海道 駅', icon:'🐻', deco:'雪と 熊', col:'#2F6FD6', gi:0},
@@ -375,6 +439,7 @@ function go(name, arg){
   stopRecorder();
   prevScreen = current; current = name;
   document.body.classList.toggle('wide', name === 'kana');
+  setRegion(name === 'lesson' || name === 'trace' ? regionFor(name, arg) : null);
   $('#homeBtn').style.visibility = name === 'home' ? 'hidden' : 'visible';
   ({home, themes:() => themes('word'), phrases:() => themes('phrase'), lesson, kana:kanaGrid, trace, stickers, parent})[name](arg);
   updateBar();
@@ -530,7 +595,8 @@ function stStory(s){ const w = s.w, last = L.i === L.steps.length - 1;
     <div class="nav-row dock"><button class="btn" id="pv" aria-label="まえ" ${L.i === 0 ? 'disabled' : ''}>◀</button>${canRecord() ? `<span class="dmic">${micBtns()}</span>` : `<span class="count">${L.i+1} / ${L.steps.length}</span>`}<button class="btn primary" id="nx" aria-label="つぎ">${last ? 'つぎへ ▶' : '▶'}</button></div>`);
   say(L.i === 0 && canRecord() ? [w.nar, w.k, 'じぶんで いって みましょう'] : [w.nar, w.k]);
   $('#sp').onclick = () => say(w.k);
-  $('#spic').onclick = () => { say([w.nar, w.k]); bump($('#spic')); };
+  $('#spic').onclick = () => { say([w.nar, w.k]); bump($('#spic')); playArt($('#spic')); };
+  playArt($('#spic'));
   if(canRecord()) bindRecorder($('#mic'), $('#me'), recFor(w, $('#mic')));
   $('#pv').onclick = () => { stopRecorder(); if(L.i > 0){ L.i--; step(); } };
   $('#nx').onclick = () => { stopRecorder(); next(); };
@@ -601,7 +667,8 @@ function stLearn(){
       <div class="mean-row" id="mean" hidden><span class="meaning">${meaning(w)}</span></div>
       <div class="nav-row dock"><button class="btn" id="pv" aria-label="まえ" ${j===0?'disabled':''}>◀</button>${canRecord() ? `<span class="dmic">${micBtns()}</span>` : `<span class="count">${j+1} / ${W.length}</span>`}<button class="btn primary" id="nx" aria-label="つぎ">${j===W.length-1?'つぎへ ▶':'▶'}</button></div>`);
     say(intro ? [isS() ? 'てを たたいて かぞえましょう' : 'さわって きいて ください', w.k] : w.k);
-    $('#lc').onclick = () => { say(w.k); bump($('#lc')); };
+    $('#lc').onclick = () => { say(w.k); bump($('#lc')); playArt($('#lc')); };
+    playArt($('#lc'));
     $('#sp').onclick = () => say(w.k);
     $('#qm').onclick = () => { const m = $('#mean'); m.hidden = !m.hidden; $('#qm').setAttribute('aria-expanded', String(!m.hidden)); sfx.tap(); };
     $('#mean').onclick = () => $('#qm').click();   // tap the bubble to close it

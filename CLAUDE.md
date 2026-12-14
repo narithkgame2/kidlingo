@@ -80,6 +80,16 @@ and stops the engine itself. Kokoro (`--engine kokoro`) remains as a fallback.
   sun low, afternoon = high sun, evening = sunset, night = moon and stars (indoors: through the window, plus a lit
   lamp). No text in pictures. `pic()` uses the drawing when `hasArt(w)`; sizes by screen height (`.art.xl`).
   Nick may later replace them with Gemini images (prompts in `art/PROMPTS.md`, git-ignored).
+- **Picture-book look** (2026-12-14, Nick: "look much better"): phrase pictures are cropped to what they are about
+  (art.js `FOC`: people, speech bubbles, the sun/moon/lit lamp; 3:2, at most 1.5×; `CROP[n]` by hand: 32 keeps the
+  toilet door, 45 = whole picture); `KART.scene(n, {full:1})` skips the crop. Warmer walls/floor (`WALL`). People
+  drawn leaning bow and waving arms wave (`anim`, SMIL `begin="indefinite"`), started once by `playArt()` when a
+  learn card or story page appears and on tap; off with reduced motion; quiz pictures stay still. On learn cards the
+  picture fills the card (no inner frame) and the card centres in the free space.
+- **Region backgrounds** (2026-12-14): lessons and kana writing take their journey region's colour (`regionFor`,
+  `setRegion`, `#edge`): no notebook lines, soft hills, and ≥1020px wide a landmark (left) and motif (right) in the
+  empty margins (`EDGE`, drawn in SVG: firs, Tokyo Tower, Fuji, torii, castle, Miyajima, yatai, palm, mikan, Tanabata).
+  Nothing moves, nothing behind the lesson. Other screens keep the notebook paper.
 - **Emoji phrase scenes** (`sc` in `PHRASES`, rendered by `scene()`, now only a fallback): the speaker gets the speech bubble, an arrow shows
   leaving (➡️) or coming home (⬅️), 🌅/🌇 the time of day. Used where emoji alone were ambiguous (いってきます,
   いってらっしゃい, ただいま, おかえり, ありがとう, どういたしまして, どうぞ, ごめんなさい, いいよ).

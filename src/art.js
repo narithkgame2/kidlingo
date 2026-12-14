@@ -86,11 +86,17 @@ function arm(D, side, pose, sleeve, kid, sh, item){
   let nx = -dy / d, ny = dx / d; if(dy < -.5 * D.a ? nx * side < 0 : ny < 0){ nx = -nx; ny = -ny; }
   const Ex = (Sx + Tx) / 2 + nx * h, Ey = (Sy + Ty) / 2 + ny * h;
   const seg = (a, b, x, y, col) => `<path d="M${r1(a)} ${r1(b)} L${r1(x)} ${r1(y)}" ${L(D.aw, col)}/>`;
-  return `<path d="M${r1(Sx)} ${r1(Sy)} L${r1(Ex)} ${r1(Ey)} L${r1(Tx)} ${r1(Ty)}" ${L(D.aw + 2 * SW)}/>` +
+  /* a waving arm waves (from the shoulder) when the picture is shown: see ANIM below */
+  const wave = pose === 'wave' ? anim(`${[0, 18, -8, 18, -8, 0].map(a => `${a * side} ${r1(Sx)} ${r1(Sy)}`).join(';')}`, 1.6) : '';
+  return (wave ? `<g>${wave}` : '') + `<path d="M${r1(Sx)} ${r1(Sy)} L${r1(Ex)} ${r1(Ey)} L${r1(Tx)} ${r1(Ty)}" ${L(D.aw + 2 * SW)}/>` +
     seg(Sx, Sy, Ex, Ey, sleeve) + seg(Ex, Ey, Tx, Ty, kid ? SK : sleeve) +
     (item ? `<g transform="translate(${r1(Tx)} ${r1(Ty)})">${item}</g>` : '') +
-    `<circle cx="${r1(Tx)}" cy="${r1(Ty)}" r="${D.aw * .66}" ${S(SK)}/>`;
+    `<circle cx="${r1(Tx)}" cy="${r1(Ty)}" r="${D.aw * .66}" ${S(SK)}/>` + (wave ? '</g>' : '');
 }
+/* ANIM (2026-12-14): small movements that show what a phrase means: a bow (people drawn leaning bow down from
+   standing) and a wave. They wait (begin="indefinite") until the app starts them, once, when a card appears or the
+   picture is tapped (app.js playArt); still pictures (quiz choices) keep the drawn pose. */
+const anim = (values, dur, times) => `<animateTransform class="kanim" attributeName="transform" type="rotate" begin="indefinite" dur="${dur}s" fill="freeze" values="${values}"${times ? ` keyTimes="${times}"` : ''}/>`;
 /* person(who, x, {f: 1 faces right / -1 left, x: face, l/r: arm poses (screen left / right), il/ir: held items,
    lean, sit, s: scale, y, say: speech bubble, pack: backpack, c: colour overrides, messy}) */
 function person(who, x, o = {}){
@@ -123,16 +129,22 @@ function person(who, x, o = {}){
   body += arm(D, -1, o.l || 'down', c.top, c.kid, sh, o.il) + arm(D, 1, o.r || 'down', c.top, c.kid, sh, o.ir);
   if(o.front) body += o.front;
   const lean = o.lean ? ` transform="rotate(${o.lean * f} 0 ${hip})"` : '';
-  let out = `<g transform="translate(${x} ${y})${s !== 1 ? ` scale(${s})` : ''}${o.rot ? ` rotate(${o.rot} 0 -100)` : ''}">${o.under || ''}${legs}<g${lean}>${body}</g></g>`;
+  const bow = o.lean ? anim(`0 0 ${hip};0 0 ${hip};${o.lean * f} 0 ${hip};${o.lean * f} 0 ${hip}`, 1.8, '0;.25;.6;1') : '';   // stand a moment, bow, stay
+  let out = `<g transform="translate(${x} ${y})${s !== 1 ? ` scale(${s})` : ''}${o.rot ? ` rotate(${o.rot} 0 -100)` : ''}">${o.under || ''}${legs}<g${lean}>${bow}${body}</g></g>`;
   if(o.say) out += bubble(x + f * s * (hr + 30), y + s * (hy - hr) - 34, x + f * s * hr * .55, y + s * (hy - hr * .7));
+  foc(x - 80 * s, y + s * (hy - hr - 6), x + 80 * s, y + 4);
   return out;
 }
 /* Just a head (someone lying in bed, peeking out). */
-const head = (who, x, y, o = {}) => `<g transform="translate(${x} ${y})${o.s ? ` scale(${o.s})` : ''}">${headSVG(CAST[who], 0, 0, (CAST[who].kid ? DIM.kid : DIM.adult).hr, o.f || 1, o)}</g>`;
+const head = (who, x, y, o = {}) => (foc(x - 46 * (o.s || 1), y - 50 * (o.s || 1), x + 46 * (o.s || 1), y + 46 * (o.s || 1)), '') + `<g transform="translate(${x} ${y})${o.s ? ` scale(${o.s})` : ''}">${headSVG(CAST[who], 0, 0, (CAST[who].kid ? DIM.kid : DIM.adult).hr, o.f || 1, o)}</g>`;
 let BUB = [];
+/* What a picture is about: the people, their speech bubbles and the sign of the time of day (sun, moon, lit lamp).
+   scene() zooms in on these (at most 1.5×), so the characters are bigger and the time of day stays in view. */
+let FOC = [];
+const foc = (x1, y1, x2, y2) => { FOC.push([x1, y1, x2, y2]); };
 function bubble(bx, by, tx, ty){ BUB.push(bubbleSVG(bx, by, tx, ty)); return ''; }
 function bubbleSVG(bx, by, tx, ty){
-  bx = Math.max(46, Math.min(W - 46, bx)); by = Math.max(26, by);
+  bx = Math.max(46, Math.min(W - 46, bx)); by = Math.max(26, by); foc(bx - 40, by - 24, bx + 40, by + 24);
   const dir = tx < bx ? -1 : 1, a = bx + dir * 4, b = bx + dir * 18;
   return `<g class="kb"><rect x="${bx - 36}" y="${by - 21}" width="72" height="42" rx="21" ${S('#fff')}/>` +
     `<path d="M${a} ${by + 17} L${tx} ${ty} L${b} ${by + 17}" ${S('#fff')}/><path d="M${a + 1} ${by + 19.5} L${b - 1} ${by + 19.5}" ${L(4, '#fff')}/>` +
@@ -170,7 +182,9 @@ function view(t, w, h){
   if(t === 'night') s += moon(w * .62, h * .34, 20) + stars([[w * .18, h * .22, 4], [w * .32, h * .5, 3], [w * .85, h * .62, 3.5], [w * .4, h * .15, 3]]) + roofs(0, h * .84, w, '#1C2552');
   return s;
 }
+const CUE = {morning:[.45, .62], day:[.7, .26], evening:[.5, .8], night:[.62, .34], storm:[.5, .4]};
 function windowAt(x, y, w, h, t, o = {}){
+  const q = CUE[t]; if(q) foc(x + w * q[0] - 30, y + h * q[1] - 30, x + w * q[0] + 30, y + h * q[1] + 30);
   let s = `<rect x="${x - 8}" y="${y - 8}" width="${w + 16}" height="${h + 16}" rx="6" ${S('#FFFFFF')}/>`;
   s += `<svg x="${x}" y="${y}" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${view(t, w, h)}`;
   if(o.rain) s += Array.from({length:14}, (_, i) => `<path d="M${(i * 37) % w} ${(i * 53) % h} l-6 16" ${L(2.4, '#9FB8E8')}/>`).join('') + `<path d="M${w * .7} 0 L${w * .56} ${h * .45} L${w * .68} ${h * .45} L${w * .5} ${h}" fill="none" stroke="#FFE45C" stroke-width="7" stroke-linejoin="round"/>`;
@@ -179,10 +193,10 @@ function windowAt(x, y, w, h, t, o = {}){
     return `<path d="M${cx} ${y - 14} L${cx + d * 30} ${y - 14} Q${cx + d * 18} ${y + h / 2} ${cx + d * 34} ${y + h + 16} L${cx} ${y + h + 16} Z" ${S(o.curtain || '#F6B8A0')}/>`; }).join('');
   return s;
 }
-const WALL = {storm:'#C9B9A2', morning:'#FCF2E0', day:'#FCF2E0', evening:'#F6DFC4', night:'#D9C7AE'};
+const WALL = {storm:'#C9B9A2', morning:'#FFE6C7', day:'#FFE9CD', evening:'#F9D4B2', night:'#D9C7AE'};   // warm picture-book walls (2026-12-14)
 function room(t, o = {}){
   let s = `<rect width="${W}" height="${H}" fill="${WALL[t]}"/>`;
-  s += `<rect y="${GY - 30}" width="${W}" height="${H - GY + 30}" fill="${t === 'night' ? '#C99A6C' : '#E4B887'}"/>` +
+  s += `<rect y="${GY - 30}" width="${W}" height="${H - GY + 30}" fill="${t === 'night' ? '#C99A6C' : '#F0B672'}"/>` +
     Array.from({length:5}, (_, i) => `<path d="M${i * 140 - 20} ${H} L${i * 140 + 40} ${GY - 30}" ${L(2, '#C9935F')}/>`).join('') +
     `<rect y="${GY - 36}" width="${W}" height="8" fill="#fff" stroke="${LN}" stroke-width="2"/>`;
   if(o.win !== false){ const [wx, wy, ww, wh] = o.win || [215, 40, 170, 130]; s += windowAt(wx, wy, ww, wh, o.rain ? 'storm' : t, o);
@@ -191,16 +205,18 @@ function room(t, o = {}){
   return s;
 }
 function lamp(x, y, glow){
+  if(glow) foc(x - 30, y - 20, x + 30, y + 24);
   return (glow ? `<circle cx="${x}" cy="${y + 10}" r="90" fill="#FFE6A0" opacity=".35"/><circle cx="${x}" cy="${y + 10}" r="50" fill="#FFE6A0" opacity=".4"/>` : '') +
     `<path d="M${x} ${y - 160} L${x} ${y - 14}" ${L(2.4)}/><path d="M${x - 28} ${y + 14} L${x - 16} ${y - 16} L${x + 16} ${y - 16} L${x + 28} ${y + 14} Z" ${S('#FFD98A')}/>`;
 }
 const HILL = {morning:['#B8DFA0', '#8CCB78'], day:['#A6DA8E', '#7CC66A'], evening:['#B9879A', '#8E9B6A'], night:['#2A3A66', '#24443A']};
 function outside(t, o = {}){
   let s = skyRect(t, 0, 0, W, GY);
-  if(t === 'morning') s += sun(o.sun ?? 90, o.sunY ?? GY - 115, 30, t);
-  if(t === 'day') s += sun(o.sun ?? 520, 62, 32, t) + cloud(130, 70) + cloud(330, 110, .8);
-  if(t === 'evening') s += sun(o.sun ?? 300, GY - 92, 40, t);
-  if(t === 'night') s += moon(o.sun ?? 480, 70, 30) + stars([[80, 50, 5], [170, 110, 4], [260, 40, 4], [380, 90, 3.5], [560, 150, 4], [40, 160, 3]]);
+  const cue = (cx, cy, r) => foc(cx - r, cy - r, cx + r, cy + r);
+  if(t === 'morning'){ s += sun(o.sun ?? 90, o.sunY ?? GY - 115, 30, t); cue(o.sun ?? 90, o.sunY ?? GY - 115, 36); }
+  if(t === 'day'){ s += sun(o.sun ?? 520, 62, 32, t) + cloud(130, 70) + cloud(330, 110, .8); cue(o.sun ?? 520, 62, 38); }
+  if(t === 'evening'){ s += sun(o.sun ?? 300, GY - 92, 40, t); cue(o.sun ?? 300, GY - 92, 44); }
+  if(t === 'night'){ cue(o.sun ?? 480, 70, 36); s += moon(o.sun ?? 480, 70, 30) + stars([[80, 50, 5], [170, 110, 4], [260, 40, 4], [380, 90, 3.5], [560, 150, 4], [40, 160, 3]]); }
   s += `<path d="M0 ${GY - 90} Q150 ${GY - 150} 300 ${GY - 95} T600 ${GY - 100} L600 ${GY} L0 ${GY} Z" fill="${HILL[t][0]}"/>`;
   s += `<rect y="${GY - 40}" width="${W}" height="${H - GY + 40}" fill="${HILL[t][1]}"/>`;
   return s;
@@ -565,7 +581,20 @@ Object.assign(SC, {
     table(120, 480, 290) + `<path d="M282 290 L392 290 L380 270 L296 270 Z" ${S('#FFFFFF')}/><circle cx="362" cy="278" r="6" fill="#F5C542"/><path d="M318 286 L318 278 L328 272 L338 278 L338 286" ${L(2.4, '#E8443A')}/>` +
     `<g transform="translate(304 286)">${P.crayon}</g><circle cx="304" cy="288" r="8.6" ${S(SK)}/>`
 });
-const scene = n => { if(!SC[n]) return ''; BUB = []; const body = SC[n]();
-  return `<svg class="kart" viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img">${body}${BUB.join('')}</svg>`; };
-return {scene, has:n => !!SC[n], list:() => Object.keys(SC).map(Number)};
+/* The crop: everything in FOC plus a margin, 3:2, at least 400 wide (1.5× zoom at most), kept inside the picture.
+   CROP[n] = [x, y, w] sets one by hand; 0 shows the whole picture. */
+const CROP = {32:[30, 70, 460], 45:0};   // 32: keep the toilet door; 45: the door and its bell are the point
+function cropFor(n){
+  if(CROP[n] === 0 || !FOC.length) return [0, 0, W, H];
+  if(CROP[n]) return [CROP[n][0], CROP[n][1], CROP[n][2], CROP[n][2] / 1.5];
+  const pad = 18, x1 = Math.min(...FOC.map(b => b[0])) - pad, y1 = Math.min(...FOC.map(b => b[1])) - pad,
+    x2 = Math.max(...FOC.map(b => b[2])) + pad, y2 = Math.max(...FOC.map(b => b[3])) + pad;
+  const w = Math.max(x2 - x1, (y2 - y1) * 1.5, 400);
+  if(w >= 570) return [0, 0, W, H];
+  const h = w / 1.5, cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+  return [Math.max(0, Math.min(W - w, cx - w / 2)), Math.max(0, Math.min(H - h, cy - h / 2)), w, h].map(r1);
+}
+const scene = (n, o = {}) => { if(!SC[n]) return ''; BUB = []; FOC = []; const body = SC[n](), v = o.full ? [0, 0, W, H] : cropFor(n);
+  return `<svg class="kart" viewBox="${v.join(' ')}" xmlns="http://www.w3.org/2000/svg" role="img">${body}${BUB.join('')}</svg>`; };
+return {scene, has:n => !!SC[n], list:() => Object.keys(SC).map(k => isNaN(k) ? k : Number(k))};
 })();
