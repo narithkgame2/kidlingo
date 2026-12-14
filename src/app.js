@@ -508,8 +508,16 @@ function lesson(id){
   L = {t, steps, i:0, earned:0, ok:0, n:0, recd:new Set(), intro:t.kind === 'review' ? 'ふくしゅう しましょう！' : null, from:prevScreen === 'lesson' && L ? L.from : prevScreen, was:stopDone(id)};
   markDay(); step();
 }
-const stepsBar = () => { const pct = Math.round(L.i / L.steps.length * 100);
-  return speedBar() + `<div class="rail" role="progressbar" aria-valuemin="1" aria-valuemax="${L.steps.length}" aria-valuenow="${L.i+1}"><span class="rail-track"><i style="width:${pct}%"></i></span><span class="rail-train" style="left:${pct}%" aria-hidden="true">🚃</span><span class="rail-flag" aria-hidden="true">🏁</span></div>`; };
+/* lesson progress: the chosen train rides toward 🏁. Every learn card counts as a step of its own (sub = card number),
+   so the train moves on each ▶; it starts where it was and rolls to the new place. The speed bar shares its row. */
+const stepW = s => s.type === 'learn' ? L.t.words.length : 1;
+const stepsBar = (sub = 0) => {
+  const total = L.steps.reduce((a, s) => a + stepW(s), 0), before = L.steps.slice(0, L.i).reduce((a, s) => a + stepW(s), 0);
+  const pct = Math.round((before + sub) / total * 100), from = L.pct == null ? pct : L.pct; L.pct = pct;
+  if(from !== pct) requestAnimationFrame(() => requestAnimationFrame(() => {
+    const t = view.querySelector('.rail-train'), i = view.querySelector('.rail-track i');
+    if(t){ t.style.left = pct + '%'; i.style.width = pct + '%'; } }));
+  return `<div class="lhead"><div class="rail" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span class="rail-track"><i style="width:${from}%"></i></span><span class="rail-train" style="left:${from}%" aria-hidden="true">${trainIcon(curTrain())}</span><span class="rail-flag" aria-hidden="true">🏁</span></div>${speedBar()}</div>`; };
 const speedBar = () => `<div class="speedbar"><span class="emo" aria-hidden="true">🐢</span><input type="range" class="spd" min="0" max="2" step="1" value="${S.settings.speed}" aria-label="こえの はやさ (ゆっくり … はやい)"><span class="emo" aria-hidden="true">🐇</span></div>`;
 const tally = ok => { if(!L) return; L.n++; if(ok) L.ok++; };
 const starsFor = (ok, n) => !n ? 3 : ok/n >= .85 ? 3 : ok/n >= .5 ? 2 : 1;
@@ -588,7 +596,7 @@ function stSay(s){
 function stLearn(){
   const W = L.t.words; let j = 0;
   const draw = (intro) => { const w = W[j];
-    h(`${stepsBar()}<div class="prompt">${spk('sp')}<span class="prompt-text one">さわって きいて ください</span><button class="qbtn" id="qm" aria-label="Show meaning" aria-expanded="false">?</button></div>
+    h(`${stepsBar(j)}<div class="prompt">${spk('sp')}<span class="prompt-text one">さわって きいて ください</span><button class="qbtn" id="qm" aria-label="Show meaning" aria-expanded="false">?</button></div>
       <button class="learn-card" id="lc" aria-label="${w.k}">${pic(w,'xl')}${isS() ? beatRow(w.k) : S.settings.kana || isP() ? `<span class="kana word${isP()?' ph':''}">${w.k}</span>` : ''}</button>
       <div class="mean-row" id="mean" hidden><span class="meaning">${meaning(w)}</span></div>
       <div class="nav-row dock"><button class="btn" id="pv" aria-label="まえ" ${j===0?'disabled':''}>◀</button>${canRecord() ? `<span class="dmic">${micBtns()}</span>` : `<span class="count">${j+1} / ${W.length}</span>`}<button class="btn primary" id="nx" aria-label="つぎ">${j===W.length-1?'つぎへ ▶':'▶'}</button></div>`);
