@@ -615,3 +615,16 @@ body.region .nav-row.dock{background:none}
 .page > .learn-card{margin-block:auto}
 @media (max-width:600px){ .learn-card:has(.art){width:min(100%,calc((100dvh - 440px) * 1.5))} }
 @media (min-width:700px) and (min-height:760px){ .learn-card .word{font-size:clamp(44px,6.5vh,76px)} .lhead{margin-bottom:24px} .lhead + .prompt{margin-bottom:24px} }
+
+/* ? meaning open (2026-12-14): the picture shrinks a little so the meaning fits under the card above the buttons;
+   sound cards (a row of beat dots under the word) are taller, so their picture is a little smaller too */
+.learn-card:has(.beats){width:min(100%,700px,calc((100dvh - 494px) * 1.5))}
+.page:has(#mean:not([hidden])) .learn-card{width:min(100%,700px,calc((100dvh - 540px) * 1.5))}
+.page:has(#mean:not([hidden])) .learn-card:has(.beats){width:min(100%,700px,calc((100dvh - 564px) * 1.5))}
+@media (max-width:600px){
+  .learn-card:has(.beats){width:min(100%,calc((100dvh - 464px) * 1.5))}
+  .page:has(#mean:not([hidden])) .learn-card{width:min(100%,calc((100dvh - 530px) * 1.5))}
+  .page:has(#mean:not([hidden])) .learn-card:has(.beats){width:min(100%,calc((100dvh - 554px) * 1.5))}
+}
+.page:has(#mean:not([hidden])) > .learn-card{margin-bottom:0}
+.page:has(#mean:not([hidden])) > .mean-row{margin-top:12px}
