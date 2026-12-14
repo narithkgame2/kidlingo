@@ -85,7 +85,8 @@ and stops the engine itself. Kokoro (`--engine kokoro`) remains as a fallback.
   toilet door, 45 = whole picture); `KART.scene(n, {full:1})` skips the crop. Warmer walls/floor (`WALL`). People
   drawn leaning bow and waving arms wave (`anim`, SMIL `begin="indefinite"`), started once by `playArt()` when a
   learn card or story page appears and on tap; off with reduced motion; quiz pictures stay still. On learn cards the
-  picture fills the card (no inner frame) and the card centres in the free space.
+  picture fills the card (no inner frame) and the card centres in the free space. Word cards look the same: the emoji, colour or
+  dots sit in a topic-tinted 3:2 `.panel` where a drawing would be, the word in a white row below.
 - **Lessons remember where the child stopped** (2026-12-14): `S.resume[stop id]` = step, learn card, the questions
   asked (by word), score so far (`saveSpot` at every step/card; kana rows: letter, `saveRowSpot`). Opening the stop
   again continues (`spotFor`); older than `RESUME_DAYS` (3) or a missing word starts fresh; finishing removes it.

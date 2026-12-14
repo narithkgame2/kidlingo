@@ -595,6 +595,16 @@ body.region #app{position:relative;z-index:1}
 @media (min-width:1020px){ #edge .edge-l,#edge .edge-r{display:block} }
 body.region .nav-row.dock{background:none}
 
+/* ---------- word cards look like picture cards (2026-12-14) ----------
+   The emoji, colour or dots sit in a soft topic-coloured 3:2 panel where a drawing would be, the word below. */
+.learn-card:not(:has(.art)){border-top:0;background:var(--card);padding:0 0 clamp(10px,1.8vh,18px);overflow:hidden;gap:clamp(6px,1.4vh,12px);
+  min-height:0;width:min(100%,700px,calc((100dvh - 470px) * 1.5));margin-inline:auto}
+.learn-card .panel{display:grid;place-items:center;width:100%;aspect-ratio:3/2;container-type:inline-size;background:color-mix(in srgb,var(--tc) 13%,var(--card))}
+.learn-card .panel .emo.xl{font-size:34cqw;line-height:1}
+.learn-card .panel .swatch.xl{width:30cqw}
+.learn-card .panel .dots.xl{gap:2.6cqw} .learn-card .panel .dots.xl i{width:9cqw}
+@media (max-width:600px){ .learn-card:not(:has(.art)){width:min(100%,calc((100dvh - 440px) * 1.5))} }
+
 /* ---------- the phrase picture fills its card (2026-12-14) ----------
    No frame inside the card; the card is as wide as the picture, sized by the screen height so the buttons stay on
    screen, and sits in the middle of the free space. */

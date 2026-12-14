@@ -612,6 +612,16 @@ body.region #app{position:relative;z-index:1}
 @media (min-width:1020px){ #edge .edge-l,#edge .edge-r{display:block} }
 body.region .nav-row.dock{background:none}
 
+/* ---------- word cards look like picture cards (2026-12-14) ----------
+   The emoji, colour or dots sit in a soft topic-coloured 3:2 panel where a drawing would be, the word below. */
+.learn-card:not(:has(.art)){border-top:0;background:var(--card);padding:0 0 clamp(10px,1.8vh,18px);overflow:hidden;gap:clamp(6px,1.4vh,12px);
+  min-height:0;width:min(100%,700px,calc((100dvh - 470px) * 1.5));margin-inline:auto}
+.learn-card .panel{display:grid;place-items:center;width:100%;aspect-ratio:3/2;container-type:inline-size;background:color-mix(in srgb,var(--tc) 13%,var(--card))}
+.learn-card .panel .emo.xl{font-size:34cqw;line-height:1}
+.learn-card .panel .swatch.xl{width:30cqw}
+.learn-card .panel .dots.xl{gap:2.6cqw} .learn-card .panel .dots.xl i{width:9cqw}
+@media (max-width:600px){ .learn-card:not(:has(.art)){width:min(100%,calc((100dvh - 440px) * 1.5))} }
+
 /* ---------- the phrase picture fills its card (2026-12-14) ----------
    No frame inside the card; the card is as wide as the picture, sized by the screen height so the buttons stay on
    screen, and sits in the middle of the free space. */
@@ -1119,6 +1129,7 @@ function flowers(x, y, n = 4){
     return `<path d="M${fx} ${fy} L${fx} ${GY - 4}" ${L(3, '#3E8E46')}/>` + [0, 72, 144, 216, 288].map(a => `<circle cx="${r1(fx + Math.cos(a * Math.PI / 180) * 7)}" cy="${r1(fy + Math.sin(a * Math.PI / 180) * 7)}" r="6" fill="${C[i % 5]}"/>`).join('') + `<circle cx="${fx}" cy="${fy}" r="4.5" fill="#FFE07A"/>`; }).join('');
 }
 function streetLamp(x, lit){
+  if(lit) foc(x - 10, GY - 262, x + 74, GY - 170);   // a lit street lamp shows it is evening: keep it whole in the crop
   return (lit ? `<circle cx="${x + 26}" cy="${GY - 214}" r="46" fill="#FFE9A0" opacity=".45"/>` : '') +
     `<path d="M${x} ${GY - 4} L${x} ${GY - 230} Q${x} ${GY - 246} ${x + 18} ${GY - 246} L${x + 26} ${GY - 246}" ${L(7, '#4A5068')}/>` +
     `<path d="M${x + 12} ${GY - 230} L${x + 40} ${GY - 230} L${x + 34} ${GY - 246} L${x + 18} ${GY - 246} Z" ${S(lit ? '#FFE27A' : '#DDE3EA')}/>`;
@@ -2112,7 +2123,7 @@ function stLearn(){
   const W = L.t.words; let j = Math.min(L.j0 || 0, W.length - 1); L.j0 = 0;
   const draw = (intro) => { const w = W[j]; if(L.j !== j){ L.j = j; saveSpot(); }
     h(`${stepsBar(j)}<div class="prompt">${spk('sp')}<span class="prompt-text one">さわって きいて ください</span><button class="qbtn" id="qm" aria-label="Show meaning" aria-expanded="false">?</button></div>
-      <button class="learn-card" id="lc" aria-label="${w.k}">${pic(w,'xl')}${isS() ? beatRow(w.k) : S.settings.kana || isP() ? `<span class="kana word${isP()?' ph':''}">${w.k}</span>` : ''}</button>
+      <button class="learn-card" id="lc" aria-label="${w.k}">${hasArt(w) ? pic(w,'xl') : `<span class="panel">${pic(w,'xl')}</span>`}${isS() ? beatRow(w.k) : S.settings.kana || isP() ? `<span class="kana word${isP()?' ph':''}">${w.k}</span>` : ''}</button>
       <div class="mean-row" id="mean" hidden><span class="meaning">${meaning(w)}</span></div>
       <div class="nav-row dock"><button class="btn" id="pv" aria-label="まえ" ${j===0?'disabled':''}>◀</button>${canRecord() ? `<span class="dmic">${micBtns()}</span>` : `<span class="count">${j+1} / ${W.length}</span>`}<button class="btn primary" id="nx" aria-label="つぎ">${j===W.length-1?'つぎへ ▶':'▶'}</button></div>`);
     say(intro ? [isS() ? 'てを たたいて かぞえましょう' : 'さわって きいて ください', w.k] : w.k);

@@ -290,6 +290,7 @@ function flowers(x, y, n = 4){
     return `<path d="M${fx} ${fy} L${fx} ${GY - 4}" ${L(3, '#3E8E46')}/>` + [0, 72, 144, 216, 288].map(a => `<circle cx="${r1(fx + Math.cos(a * Math.PI / 180) * 7)}" cy="${r1(fy + Math.sin(a * Math.PI / 180) * 7)}" r="6" fill="${C[i % 5]}"/>`).join('') + `<circle cx="${fx}" cy="${fy}" r="4.5" fill="#FFE07A"/>`; }).join('');
 }
 function streetLamp(x, lit){
+  if(lit) foc(x - 10, GY - 262, x + 74, GY - 170);   // a lit street lamp shows it is evening: keep it whole in the crop
   return (lit ? `<circle cx="${x + 26}" cy="${GY - 214}" r="46" fill="#FFE9A0" opacity=".45"/>` : '') +
     `<path d="M${x} ${GY - 4} L${x} ${GY - 230} Q${x} ${GY - 246} ${x + 18} ${GY - 246} L${x + 26} ${GY - 246}" ${L(7, '#4A5068')}/>` +
     `<path d="M${x + 12} ${GY - 230} L${x + 40} ${GY - 230} L${x + 34} ${GY - 246} L${x + 18} ${GY - 246} Z" ${S(lit ? '#FFE27A' : '#DDE3EA')}/>`;
