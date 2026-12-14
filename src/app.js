@@ -571,6 +571,8 @@ function lesson(id){
   }
   view.style.setProperty('--tc', `var(${t.hue})`);
   L = {t, steps, i:0, earned:0, ok:0, n:0, recd:new Set(), intro:t.kind === 'review' ? 'ふくしゅう しましょう！' : null, from:prevScreen === 'lesson' && L ? L.from : prevScreen, was:stopDone(id)};
+  const sp = spotFor(id, t.words);   // go on where the child stopped
+  if(sp) Object.assign(L, {steps:sp.steps, i:sp.i, j0:sp.j, ok:sp.ok, n:sp.n, earned:sp.earned, recd:new Set(sp.recd), intro:null});
   markDay(); step();
 }
 /* lesson progress: the chosen train rides toward 🏁. Every learn card counts as a step of its own (sub = card number),
@@ -586,8 +588,25 @@ const stepsBar = (sub = 0) => {
 const speedBar = () => `<div class="speedbar"><span class="emo" aria-hidden="true">🐢</span><input type="range" class="spd" min="0" max="2" step="1" value="${S.settings.speed}" aria-label="こえの はやさ (ゆっくり … はやい)"><span class="emo" aria-hidden="true">🐇</span></div>`;
 const tally = ok => { if(!L) return; L.n++; if(ok) L.ok++; };
 const starsFor = (ok, n) => !n ? 3 : ok/n >= .85 ? 3 : ok/n >= .5 ? 2 : 1;
+/* ---------- where the child stopped (2026-12-14, Nick: "remember where they stopped in a lesson") ----------
+   S.resume[stop id] = the step (and learn card) reached, the questions asked and the score so far, saved at every
+   step; a kana row keeps the letter reached. Opening that stop again goes on from there. Older than RESUME_DAYS, or a
+   word that no longer exists: start again. Finishing removes it. Kept on this device only (not synced). */
+const RESUME_DAYS = 3;
+function saveSpot(){ if(!L || !L.t) return; S.resume = S.resume || {};
+  S.resume[L.t.id] = {at:dayN(), i:L.i, j:L.j || 0, steps:L.steps.map(x => [x.type, x.w ? x.w.k : null]), ok:L.ok, n:L.n, earned:L.earned, recd:[...L.recd]};
+  save(); }
+function saveRowSpot(){ if(!RS) return; S.resume = S.resume || {}; S.resume[RS.id] = {at:dayN(), row:1, j:RS.j, fails:RS.fails, earned:RS.earned}; save(); }
+function dropSpot(id){ if(S.resume && S.resume[id]){ delete S.resume[id]; save(); } }
+function spotFor(id, words){
+  const r = S.resume && S.resume[id]; if(!r || dayN() - r.at > RESUME_DAYS) return null;
+  if(r.row) return r;
+  const pool = [...words, ...ALL.flatMap(x => x.words)];
+  const steps = (r.steps || []).map(([type, k]) => { if(k == null) return {type}; const w = pool.find(x => x.k === k); return w ? {type, w} : null; });
+  return !steps.length || steps.some(x => !x) || r.i >= steps.length ? null : {...r, steps};
+}
 function next(){ if(current !== 'lesson') return; L.i++; if(L.i >= L.steps.length) finish(); else step(); }
-function step(){ const s = L.steps[L.i]; ({learn:stLearn, listen:stListen, read:stRead, match:stMatch, talk:stTalk, say:stSay, spell:stSpell, beats:stBeats, story:stStory})[s.type](s); }
+function step(){ L.j = 0; saveSpot(); const s = L.steps[L.i]; ({learn:stLearn, listen:stListen, read:stRead, match:stMatch, talk:stTalk, say:stSay, spell:stSpell, beats:stBeats, story:stStory})[s.type](s); }
 /* picture story page: the coach reads the page, the voice says the line, then the child says it too (🎤) */
 function stStory(s){ const w = s.w, last = L.i === L.steps.length - 1;
   h(`${stepsBar()}<div class="story-page"><button class="story-pic" id="spic" aria-label="${w.k}">${pic(w,'xl')}</button><p class="nar kana">${w.nar}</p>
@@ -660,8 +679,8 @@ function stSay(s){
 }
 
 function stLearn(){
-  const W = L.t.words; let j = 0;
-  const draw = (intro) => { const w = W[j];
+  const W = L.t.words; let j = Math.min(L.j0 || 0, W.length - 1); L.j0 = 0;
+  const draw = (intro) => { const w = W[j]; if(L.j !== j){ L.j = j; saveSpot(); }
     h(`${stepsBar(j)}<div class="prompt">${spk('sp')}<span class="prompt-text one">さわって きいて ください</span><button class="qbtn" id="qm" aria-label="Show meaning" aria-expanded="false">?</button></div>
       <button class="learn-card" id="lc" aria-label="${w.k}">${pic(w,'xl')}${isS() ? beatRow(w.k) : S.settings.kana || isP() ? `<span class="kana word${isP()?' ph':''}">${w.k}</span>` : ''}</button>
       <div class="mean-row" id="mean" hidden><span class="meaning">${meaning(w)}</span></div>
@@ -761,6 +780,7 @@ function stTalk(){
 
 function finish(){
   const t = L.t;
+  dropSpot(t.id);
   if(t.kind === 'review') S.reviewed = fmt(new Date());
   else S.themes[t.id] = (S.themes[t.id]||0) + 1;
   if(t.kind === 'story') addHana(2);
@@ -796,8 +816,10 @@ function kanaGrid(arg){
 
 /* A kana row on the journey: trace each kana of the row in turn (RS = the row session). */
 let RS = null;
-function startRow(id){ RS = {id, chars:rowChars(id), j:0, fails:0, earned:0, was:stopDone(id)}; go('trace', RS.chars[0]); }
-function finishRow(){ const r = RS; RS = null; current = 'done';
+function startRow(id){ RS = {id, chars:rowChars(id), j:0, fails:0, earned:0, was:stopDone(id)};
+  const sp = spotFor(id); if(sp && sp.row && sp.j < RS.chars.length) Object.assign(RS, {j:sp.j, fails:sp.fails, earned:sp.earned});
+  go('trace', RS.chars[RS.j]); }
+function finishRow(){ const r = RS; RS = null; current = 'done'; dropSpot(r.id);
   finishScreen(r.id, r.fails === 0 ? 3 : r.fails <= 2 ? 2 : 1, r.earned, r.was, () => startRow(r.id)); }
 /* ---------- writing a kana: watch, then write stroke by stroke ----------
    The correct strokes come from KanjiVG (STROKE_D, viewBox 0 0 109 109). First time: the strokes animate in order,
@@ -918,7 +940,7 @@ function trace(k){
     $('#tstamp').hidden = false; sfx.win(); say('よく できました！'); confetti(); addHana(first ? 2 : 1); if(RS) RS.earned += first ? 2 : 1;
     const b = $('#tnext'); b.hidden = false; $('#tclear').hidden = true;
     if(RS){ const last = RS.j >= RS.chars.length-1; b.textContent = last ? 'できました！' : 'つぎ ▶';
-      b.onclick = () => { if(last) return finishRow(); RS.j++; go('trace', RS.chars[RS.j]); }; }
+      b.onclick = () => { if(last) return finishRow(); RS.j++; saveRowSpot(); go('trace', RS.chars[RS.j]); }; }
     else { b.textContent = idx < LIST.length-1 ? 'つぎ ▶' : 'おわり';
       b.onclick = () => idx < LIST.length-1 ? go('trace', LIST[idx+1]) : go('kana'); }
   };

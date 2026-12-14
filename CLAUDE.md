@@ -86,6 +86,10 @@ and stops the engine itself. Kokoro (`--engine kokoro`) remains as a fallback.
   drawn leaning bow and waving arms wave (`anim`, SMIL `begin="indefinite"`), started once by `playArt()` when a
   learn card or story page appears and on tap; off with reduced motion; quiz pictures stay still. On learn cards the
   picture fills the card (no inner frame) and the card centres in the free space.
+- **Lessons remember where the child stopped** (2026-12-14): `S.resume[stop id]` = step, learn card, the questions
+  asked (by word), score so far (`saveSpot` at every step/card; kana rows: letter, `saveRowSpot`). Opening the stop
+  again continues (`spotFor`); older than `RESUME_DAYS` (3) or a missing word starts fresh; finishing removes it.
+  This device only (not in `syncPart`).
 - **Region backgrounds** (2026-12-14): lessons and kana writing take their journey region's colour (`regionFor`,
   `setRegion`, `#edge`): no notebook lines, soft hills, and ≥1020px wide a landmark (left) and motif (right) in the
   empty margins (`EDGE`, drawn in SVG: firs, Tokyo Tower, Fuji, torii, castle, Miyajima, yatai, palm, mikan, Tanabata).
