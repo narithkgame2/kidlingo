@@ -868,7 +868,7 @@ const CAST = {
 };
 const DIM = {kid:{leg:46, torso:56, hr:40, bw:56, a:28, aw:13}, adult:{leg:104, torso:92, hr:37, bw:64, a:42, aw:15}};
 /* Hand targets from the shoulder in kid units: [outward, down]. The elbow bends outward. */
-const POSE = {down:[6,54], hold:[12,50], wave:[14,-52], up:[30,-48], out:[56,-4], offer:[44,8], together:[-19,22],
+const POSE = {down:[6,54], hold:[12,50], wave:[26,-50], up:[30,-48], out:[56,-4], offer:[44,8], together:[-19,22],
   belly:[-12,34], cross:[-30,20], chin:[-14,-8], cheek:[8,-30], palms:[38,14], throat:[-18,-4], reach:[40,-38],
   fist:[16,-32], hug:[-44,8], rub:[-12,-36], hip:[-2,40], point:[54,-14], pointup:[20,-56], ok:[22,-40]};
 
@@ -939,7 +939,7 @@ function arm(D, side, pose, sleeve, kid, sh, item){
   const Ex = (Sx + Tx) / 2 + nx * h, Ey = (Sy + Ty) / 2 + ny * h;
   const seg = (a, b, x, y, col) => `<path d="M${r1(a)} ${r1(b)} L${r1(x)} ${r1(y)}" ${L(D.aw, col)}/>`;
   /* a waving arm waves (from the shoulder) when the picture is shown: see ANIM below */
-  const wave = pose === 'wave' ? anim(`${[0, 18, -8, 18, -8, 0].map(a => `${a * side} ${r1(Sx)} ${r1(Sy)}`).join(';')}`, 1.6) : '';
+  const wave = pose === 'wave' ? anim(`${[0, 14, -4, 14, -4, 0].map(a => `${a * side} ${r1(Sx)} ${r1(Sy)}`).join(';')}`, 1.6) : '';
   return (wave ? `<g>${wave}` : '') + `<path d="M${r1(Sx)} ${r1(Sy)} L${r1(Ex)} ${r1(Ey)} L${r1(Tx)} ${r1(Ty)}" ${L(D.aw + 2 * SW)}/>` +
     seg(Sx, Sy, Ex, Ey, sleeve) + seg(Ex, Ey, Tx, Ty, kid ? SK : sleeve) +
     (item ? `<g transform="translate(${r1(Tx)} ${r1(Ty)})">${item}</g>` : '') +
@@ -997,9 +997,11 @@ const foc = (x1, y1, x2, y2) => { FOC.push([x1, y1, x2, y2]); };
 function bubble(bx, by, tx, ty){ BUB.push(bubbleSVG(bx, by, tx, ty)); return ''; }
 function bubbleSVG(bx, by, tx, ty){
   bx = Math.max(46, Math.min(W - 46, bx)); by = Math.max(26, by); foc(bx - 40, by - 24, bx + 40, by + 24);
-  const dir = tx < bx ? -1 : 1, a = bx + dir * 4, b = bx + dir * 18;
-  return `<g class="kb"><rect x="${bx - 36}" y="${by - 21}" width="72" height="42" rx="21" ${S('#fff')}/>` +
-    `<path d="M${a} ${by + 17} L${tx} ${ty} L${b} ${by + 17}" ${S('#fff')}/><path d="M${a + 1} ${by + 19.5} L${b - 1} ${by + 19.5}" ${L(4, '#fff')}/>` +
+  const dir = tx < bx ? -1 : 1;
+  /* one outline (pill + tail), so no seam where the tail joins: the old cover line left marks in Safari */
+  const x0 = bx - 15, x1 = bx + 15, y0 = by - 21, y1 = by + 21, ta = bx + dir * 2, tb = bx + dir * 14;
+  const tail = dir > 0 ? `H${tb} L${tx} ${ty} L${ta} ${y1}` : `H${ta} L${tx} ${ty} L${tb} ${y1}`;
+  return `<g class="kb"><path d="M${x0} ${y0} H${x1} A21 21 0 0 1 ${x1} ${y1} ${tail} H${x0} A21 21 0 0 1 ${x0} ${y0} Z" ${S('#fff')}/>` +
     [-15, 0, 15].map(d => `<circle class="kb-d" cx="${bx + d}" cy="${by}" r="5" fill="${LN}"/>`).join('') + `</g>`;
 }
 
