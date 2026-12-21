@@ -257,13 +257,13 @@ const shuffle = a => { a = a.slice(); for(let i=a.length-1;i>0;i--){ const j = M
 const DY_ART = `<svg class="dy" viewBox="0 0 64 40" aria-hidden="true"><path d="M4 30C6 18 16 12 30 12h28q3 0 3 3v15q0 2-2 2H6q-3 0-2-2z" fill="#FFD21F" stroke="#B8890A" stroke-width="1.5"/><rect x="8" y="24" width="53" height="3" fill="#2F6FD6"/><path d="M13 21c3-4 7-6 12-6v5z" fill="#1E2A45"/>${[30,38,46,54].map(x => `<rect x="${x}" y="16" width="5" height="4" rx="1" fill="#1E2A45"/>`).join('')}${[14,24,46,54].map(x => `<circle cx="${x}" cy="33" r="3" fill="#4A5568"/>`).join('')}</svg>`;
 const TRAINS = [
   {id:'local', name:'ふつう でんしゃ', emo:'🚃', sound:'bell', desc:'local train'},
-  {id:'shinkansen', name:'しんかんせん', emo:'🚄', sound:'chime', desc:'bullet train'},
-  {id:'sl', name:'きかんしゃ SL', emo:'🚂', sound:'whistle', desc:'steam train'},
-  {id:'doctor', name:'ドクターイエロー', emo:'🚄', art:DY_ART, sound:'fast', desc:'Doctor Yellow, the yellow inspection shinkansen'},
-  {id:'monorail', name:'ゆいレール', emo:'🚝', sound:'bell', desc:'Okinawa monorail'}
+  {id:'shinkansen', name:'しんかんせん', emo:'🚄', sound:'chime', left:1, desc:'bullet train'},
+  {id:'sl', name:'きかんしゃ SL', emo:'🚂', sound:'whistle', left:1, desc:'steam train'},
+  {id:'doctor', name:'ドクターイエロー', emo:'🚄', art:DY_ART, sound:'fast', left:1, desc:'Doctor Yellow, the yellow inspection shinkansen'},
+  {id:'monorail', name:'ゆいレール', emo:'🚝', sound:'bell', left:1, desc:'Okinawa monorail'}
 ];
 const curTrain = () => TRAINS.find(t => t.id === S.settings.train) || TRAINS[0];
-const trainIcon = t => t.art || t.emo;
+const trainIcon = t => t.art || t.emo;   /* left: the picture faces left, so the lesson bar mirrors it to drive right */
 function trainHorn(type){
   if(!S.settings.sfx) return;
   try{
@@ -584,7 +584,7 @@ const stepsBar = (sub = 0) => {
   if(from !== pct) requestAnimationFrame(() => requestAnimationFrame(() => {
     const t = view.querySelector('.rail-train'), i = view.querySelector('.rail-track i');
     if(t){ t.style.left = pct + '%'; i.style.width = pct + '%'; } }));
-  return `<div class="lhead"><div class="rail" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span class="rail-track"><i style="width:${from}%"></i></span><span class="rail-train" style="left:${from}%" aria-hidden="true">${trainIcon(curTrain())}</span><span class="rail-flag" aria-hidden="true">🏁</span></div>${speedBar()}</div>`; };
+  return `<div class="lhead"><div class="rail" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span class="rail-track"><i style="width:${from}%"></i></span><span class="rail-train${curTrain().left ? ' flip' : ''}" style="left:${from}%" aria-hidden="true">${trainIcon(curTrain())}</span><span class="rail-flag" aria-hidden="true">🏁</span></div>${speedBar()}</div>`; };
 const speedBar = () => `<div class="speedbar"><span class="emo" aria-hidden="true">🐢</span><input type="range" class="spd" min="0" max="2" step="1" value="${S.settings.speed}" aria-label="こえの はやさ (ゆっくり … はやい)"><span class="emo" aria-hidden="true">🐇</span></div>`;
 const tally = ok => { if(!L) return; L.n++; if(ok) L.ok++; };
 const starsFor = (ok, n) => !n ? 3 : ok/n >= .85 ? 3 : ok/n >= .5 ? 2 : 1;

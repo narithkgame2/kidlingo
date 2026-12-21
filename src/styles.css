@@ -345,6 +345,7 @@ summary{font-weight:900;cursor:pointer}
 .rail-track{position:absolute;left:0;right:0;top:16px;height:10px;border-radius:6px;background:#DCE4EE;overflow:hidden;box-shadow:inset 0 2px 0 rgba(30,42,69,.08)}
 .rail-track i{display:block;height:100%;border-radius:6px;background:var(--tc);transition:width .5s ease}
 .rail-train{position:absolute;top:-2px;font-size:28px;line-height:1;transform:translateX(-50%);transition:left .5s ease}
+.rail-train.flip{transform:translateX(-50%) scaleX(-1)}
 .rail-flag{position:absolute;right:-26px;top:2px;font-size:24px;line-height:1}
 /* topic colour on lesson cards */
 .learn-card,.talk-card,.scene{border-top:10px solid var(--tc);background:linear-gradient(color-mix(in srgb,var(--tc) 9%,var(--card)),var(--card) 45%)}
